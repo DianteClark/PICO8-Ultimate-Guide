@@ -10,7 +10,8 @@ A learn-by-doing course for [PICO-8](https://www.lexaloffle.com/pico-8.php): mis
 | File | What it is |
 |---|---|
 | `lua.js` | [fengari](https://fengari.io), a Lua VM in JavaScript (MIT licence) |
-| `p8.js` | The mini PICO-8: PICO-8 syntax translation, drawing, input, sound, sprites, map, error messages |
+| `p8.js` | The mini PICO-8: PICO-8 syntax translation, drawing, input, a PICO-8-style sound synth and music player, memory map (peek/poke), `.p8` export/import, error messages |
+| `studio.js` | Sprite, map, sound and music editors working on a saved "work cartridge" |
 | `app.js` | The course app: world map, mission cards, challenges, progress |
 | `w*.js` | Course content, one file per group of worlds |
 | `tests/` | Headless-browser tests (Playwright) for the engine and every challenge |

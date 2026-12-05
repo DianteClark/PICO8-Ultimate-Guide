@@ -11,6 +11,9 @@ JS = r'''
   if(c.code&&c.t!=="pico"&&!c.err&&c.run!==false)runok(c.code,L);
   if(c.items)c.items.forEach(it=>runok(it.code,L+" "+it.name));
   if(c.t==="predict"&&(c.a===undefined||!c.opts[c.a]))out.push("BAD predict "+L);
+  if(c.t==="studio"){if(c.preview)runok(c.preview,L+" preview");
+   if(c.check){n++;STUDIO.reset();let r0;try{r0=c.check(STUDIO.H)}catch(e){r0="EXC "+e}if(r0===true)out.push("START PASSES "+L);
+    if(!c.example)out.push("NO EXAMPLE "+L);else{c.example(STUDIO.H);let r1;try{r1=c.check(STUDIO.H)}catch(e){r1="EXC "+e}if(r1!==true)out.push("EXAMPLE FAILS "+L+": "+r1);else out.push("ok "+L+" | start says: "+String(r0).slice(0,80))}}}
   if(c.t==="code"||c.t==="fix"){n++;
    let r;const a=mk(c.answer);if(!a.ok)r="answer error "+JSON.stringify(a.err);else{try{r=c.check(a)}catch(e){r="EXC "+e}}
    if(r!==true)out.push("ANSWER FAILS "+L+": "+r);
@@ -18,7 +21,7 @@ JS = r'''
    const s=mk(c.start||"");let r2;if(!s.ok)r2="(start errors: "+s.err.say+")";else{try{r2=c.check(s)}catch(e){r2="EXC "+e}}
    if(r2===true)out.push("START PASSES "+L);else out.push("ok "+L+" | start says: "+String(r2).slice(0,90));
   }})));
- out.push("challenges: "+n);return out})()
+ STUDIO.reset();out.push("challenges: "+n);return out})()
 '''
 with sync_playwright() as p:
     b=p.chromium.launch();pg=b.new_page()

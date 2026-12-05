@@ -41,7 +41,8 @@ function editor(code,ro){
  ta.addEventListener("input",()=>paint());
  ta.addEventListener("scroll",()=>{pr.scrollLeft=ta.scrollLeft});
  ta.addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();const s=ta.selectionStart;ta.setRangeText(" ",s,ta.selectionEnd,"end");paint()}});
- w.get=()=>ta.value;w.set=v=>{ta.value=v;paint()};w.mark=l=>paint(l);w.ta=ta;
+ if(!ro){const tk=document.createElement("div");tk.className="tok";w.tok=tk;const upd=()=>{tk.textContent=P8.tokens(ta.value)+" / 8192 tokens"};ta.addEventListener("input",upd);upd();w.updTok=upd}
+ w.get=()=>ta.value;w.set=v=>{ta.value=v;paint();if(w.updTok)w.updTok()};w.mark=l=>paint(l);w.ta=ta;
  requestAnimationFrame(()=>paint());paint();return w}
 
 /* ---------- playground: editor + screen ---------- */
@@ -55,9 +56,21 @@ function playground(opts){
  const cv=$("canvas",scr),out=$(".out",scr),pad=$(".pad",scr),idle=$(".idle",scr);
  const bar=document.createElement("div");bar.className="bar";
  bar.innerHTML=`<button class="b run" type="button">Run ▶</button>${opts.noEditor||opts.ro?"":`<button class="b ghost reset" type="button">Start over</button>`}`;
- const E=new P8.Engine(cv,{onerror:er=>{out.innerHTML=`<div class="oops"><b>${er.line?"Line "+er.line+": ":""}</b>${esc(er.say)}<details><summary>PICO-8's exact words</summary><code>${esc(er.raw)}</code></details></div>`;if(ed)ed.mark(er.line)},
+ const meter=document.createElement("div");meter.className="meter";
+ const E=new P8.Engine(cv,{cart:opts.cart==="work"&&window.STUDIO?STUDIO.cart:(opts.cart||null),onframe:()=>{if(E.frames%10===0){const c=E._api.stat(1);meter.innerHTML=`<span>CPU ${Math.round(c*100)}%</span><i style="width:${Math.min(100,c*100)}%;background:${c>0.9?"#ff004d":c>0.6?"#ffa300":"#00e436"}"></i>`}
+   if(E.menu.length&&!menuEl.childElementCount)drawMenu()},onerror:er=>{out.innerHTML=`<div class="oops"><b>${er.line?"Line "+er.line+": ":""}</b>${esc(er.say)}<details><summary>PICO-8's exact words</summary><code>${esc(er.raw)}</code></details></div>`;if(ed)ed.mark(er.line)},
   onlog:s=>{const d=document.createElement("div");d.className="log";d.textContent=s;out.appendChild(d);while(out.children.length>6)out.firstChild.remove()},
-  onstate:on=>{pad.hidden=!on;$(".run",bar).textContent=on?"Stop ■":"Run ▶"}});
+  onstate:on=>{pad.hidden=!on;$(".run",bar).textContent=on?"Stop ■":"Run ▶";if(!on){menuEl.innerHTML=""}}});
+ const menuEl=document.createElement("div");menuEl.className="pmenu";
+ const drawMenu=()=>{menuEl.innerHTML=`<span>Pause menu:</span>`+E.menu.map(m=>`<button type="button" class="b ghost" data-i="${m.i}">${esc(m.label)}</button>`).join("")};
+ menuEl.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&E.L)E.exec("__menu["+(+b.dataset.i)+"]()","menu")});
+ const mpos=e=>{const r=cv.getBoundingClientRect();E.mouse.x=Math.max(0,Math.min(127,Math.floor((e.clientX-r.left)/r.width*128)));E.mouse.y=Math.max(0,Math.min(127,Math.floor((e.clientY-r.top)/r.height*128)))};
+ cv.addEventListener("pointermove",mpos);
+ cv.addEventListener("pointerdown",e=>{mpos(e);E.mouse.b|=e.button===2?2:e.button===1?4:1});
+ cv.addEventListener("pointerup",e=>{E.mouse.b&=~(e.button===2?2:e.button===1?4:1)});
+ cv.addEventListener("contextmenu",e=>e.preventDefault());
+ cv.addEventListener("wheel",e=>{if(E.mem&&E.mem[0x5f2d]&1){e.preventDefault();E.mouse.w+=e.deltaY>0?-1:1}},{passive:false});
+ cv.addEventListener("keydown",e=>{if(E.running&&E.mem&&E.mem[0x5f2d]&1&&e.key.length===1&&!KEYS[e.key.toLowerCase()]){E.keys.push(e.key);e.preventDefault()}else if(E.running&&E.mem&&E.mem[0x5f2d]&1&&e.key==="Enter"){E.keys.push("\r")}});
  box.engine=E;
  const run=()=>{if(E.running){E.stop();return}out.innerHTML="";if(ed)ed.mark(0);idle.hidden=true;ACTIVE=E;const src=ed?ed.get():opts.code;
   if(E.run(src)&&E.loops)cv.focus({preventScroll:true});if(opts.onrun)opts.onrun(src)};
@@ -66,22 +79,23 @@ function playground(opts){
  pad.addEventListener("pointerdown",e=>{const b=e.target.closest("button");if(!b)return;e.preventDefault();E.btns[0]|=1<<+b.dataset.b;E.latch[0]|=1<<+b.dataset.b;b.setPointerCapture(e.pointerId)});
  const up=e=>{const b=e.target.closest("button");if(b)E.btns[0]&=~(1<<+b.dataset.b)};pad.addEventListener("pointerup",up);pad.addEventListener("pointercancel",up);
  cv.addEventListener("click",()=>{ACTIVE=E});
- const left=document.createElement("div");left.className="pgl";if(ed)left.appendChild(ed);left.appendChild(bar);
+ const left=document.createElement("div");left.className="pgl";if(ed){left.appendChild(ed);if(ed.tok)left.appendChild(ed.tok)}left.appendChild(bar);
+ scr.insertBefore(meter,$(".out",scr));scr.insertBefore(menuEl,$(".out",scr));
  box.appendChild(left);box.appendChild(scr);
  box.ed=ed;box.run=run;box.out=out;box.bar=bar;
  if(opts.autorun)setTimeout(run,50);
  return box}
 
 /* ---------- checker API ---------- */
-function makeApi(src){
- const e=new P8.Engine(null,{silent:true});const ok=e.boot(src);
+function makeApi(src,cartSel){
+ const e=new P8.Engine(null,{silent:true,cart:cartSel==="work"&&window.STUDIO?STUDIO.cart:null});const ok=e.boot(src);
  const api={e,ok,err:e.err,src,
   calls:f=>e.calls.filter(c=>!f||c.f===f),
   called:(f,pred)=>e.calls.some(c=>c.f===f&&(!pred||pred(c.a))),
   count:(f,pred)=>e.calls.filter(c=>c.f===f&&(!pred||pred(c.a))).length,
   has:re=>re.test(src.replace(/--.*$/gm,"")),
   g:x=>e.g(x),sim:(n,h)=>e.sim(n,h),pget:(x,y)=>e.api().pget(x,y),
-  rerun:s=>makeApi(s),
+  rerun:s=>makeApi(s,cartSel),
   fresh:()=>{e.calls.length=0},
   drew:()=>e.calls.filter(c=>c.f!=="cls").length};
  return api}
@@ -93,7 +107,7 @@ CARD.learn=(c,ctx)=>{const d=document.createElement("div");d.className="card lea
  if(c.pic){const p=document.createElement("div");p.className="pic";p.innerHTML=c.pic;d.appendChild(p)}
  if(c.sheet)d.appendChild(sheetView(c.sheet));
  if(c.palette)d.appendChild(paletteView());
- if(c.code){d.appendChild(playground({code:c.code,autorun:c.autorun}));if(c.after){const a=document.createElement("div");a.className="txt";a.innerHTML=md(c.after);d.appendChild(a)}}
+ if(c.code){d.appendChild(playground({code:c.code,autorun:c.autorun,cart:c.cart}));if(c.after){const a=document.createElement("div");a.className="txt";a.innerHTML=md(c.after);d.appendChild(a)}}
  if(c.compare)d.appendChild(compareView(c.compare));
  ctx.ready(true);return d};
 
@@ -112,7 +126,7 @@ CARD.code=(c,ctx)=>{const d=document.createElement("div");d.className="card code
  d.appendChild(pip(c.say||(c.fix?"Bug hunt! This code is broken. Can you fix it?":"Your turn! Type the code to complete the mission."),c.fix?"fixer":""));
  const task=document.createElement("div");task.className="task";task.innerHTML=`<div class="tag">${c.fix?"Bug hunt":"Your mission"}</div>${md(c.task)}`;d.appendChild(task);
  const hearts=document.createElement("div");hearts.className="hearts";d.appendChild(hearts);
- const pg=playground({code:c.start||""});d.appendChild(pg);
+ const pg=playground({code:c.start||"",cart:c.cart});d.appendChild(pg);
  const cb=document.createElement("button");cb.className="b go check";cb.type="button";cb.textContent="Check my code ✓";pg.bar.prepend(cb);
  const hb=document.createElement("button");hb.className="b ghost";hb.type="button";hb.textContent="Hint";pg.bar.appendChild(hb);
  const fb=document.createElement("div");fb.className="fb";fb.setAttribute("aria-live","polite");d.appendChild(fb);
@@ -124,7 +138,7 @@ CARD.code=(c,ctx)=>{const d=document.createElement("div");d.className="card code
   return `<div class="alt"><div class="altl">${done&&fails<3?"One way to write it":"Here's the answer"}</div><div class="ed ro static"><pre>${P8.hl(c.answer)}</pre></div></div>${alts?`<div class="altsh">Other ways to write it</div>`+alts:""}`};
  cb.addEventListener("click",()=>{if(done)return;const src=pg.ed.get();
   if(!pg.engine.running){pg.run()}
-  const api=makeApi(src);let r;
+  const api=makeApi(src,c.cart);let r;
   if(!api.ok)r=(api.err.line?"Line "+api.err.line+": ":"")+api.err.say;
   else{try{r=c.check(api)}catch(e){r="Something in your code didn't behave as expected. ("+e.message+")"}}
   if(r===true){done=true;const st=fails===0?3:fails===1?2:1;ctx.stars(st);ctx.ready(true);
@@ -146,6 +160,29 @@ CARD.blueprint=(c,ctx)=>{const d=document.createElement("div");d.className="card
  if(c.uses&&c.uses.length){const u=document.createElement("div");u.className="ingr";u.innerHTML=`<div class="altl">Ingredients (missions this uses)</div><div class="chips">${c.uses.map(id=>{const x=MID[id];return x?`<a class="chip" href="#m-${id}" style="--wc:${x.w.color}">${esc(x.m.title)}<small>World ${x.wi+1}</small></a>`:""}).join("")}</div>`;d.appendChild(u)}
  if(c.text){const t=document.createElement("div");t.className="txt";t.innerHTML=md(c.text);d.appendChild(t)}
  ctx.ready(true);return d};
+CARD.studio=(c,ctx)=>{const d=document.createElement("div");d.className="card studiocard";
+ d.appendChild(pip(c.say||"Time to make something!"));
+ if(c.task){const task=document.createElement("div");task.className="task";task.innerHTML=`<div class="tag">${c.check?"Your mission":"Free practice"}</div>${md(c.task)}`;d.appendChild(task)}
+ if(c.text){const t=document.createElement("div");t.className="txt";t.innerHTML=md(c.text);d.appendChild(t)}
+ const S=window.STUDIO;const make={sprite:S.spriteEditor,map:S.mapEditor,sfx:S.sfxEditor,music:S.musicEditor}[c.tool];
+ const ed=make(Object.assign({},c.opts||{}));d.appendChild(ed);
+ if(c.preview){d.appendChild(playground({code:c.preview,cart:"work",ro:!!c.previewRo}))}
+ if(!c.check){ctx.ready(true);return d}
+ const hearts=document.createElement("div");hearts.className="hearts";d.appendChild(hearts);
+ const bar=document.createElement("div");bar.className="bar";bar.innerHTML=`<button class="b go check" type="button">Check my work ✓</button><button class="b ghost hint" type="button">Hint</button>`;d.appendChild(bar);
+ const fb=document.createElement("div");fb.className="fb";fb.setAttribute("aria-live","polite");d.appendChild(fb);
+ let fails=0,done=false,hn=0;const dh=()=>{hearts.innerHTML=`<span>Tries left:</span> `+[0,1,2].map(i=>`<i class="h${i<3-fails?"":" lost"}">♥</i>`).join("")};dh();
+ $(".hint",bar).onclick=()=>{const hs=c.hints||["Look at the mission again, one part at a time."];fb.innerHTML=`<div class="hint"><b>Hint ${Math.min(hn+1,hs.length)}:</b> ${inl(hs[Math.min(hn,hs.length-1)])}</div>`;hn++};
+ const cb=$(".check",bar);
+ cb.onclick=()=>{if(done)return;let r;try{r=c.check(S.H)}catch(e){r="Something went wrong checking: "+e.message}
+  if(r===true){done=true;const st=fails===0?3:fails===1?2:1;ctx.stars(st);ctx.ready(true);cb.disabled=true;cb.textContent="Done ✓";
+   fb.innerHTML=`<div class="yay big"><div class="stars">${"★".repeat(st)}${"☆".repeat(3-st)}</div><b>${["","Nice work!","Great job!","Perfect!"][st]}</b> ${md(c.win||"It's saved in your work cartridge.")}</div>`;return}
+  fails++;dh();
+  if(fails>=3){done=true;ctx.ready(true);ctx.stars(0);cb.disabled=true;
+   fb.innerHTML=`<div class="nope"><b>Not this time, and that's okay!</b> ${inl(String(r))}</div>${c.example?`<div class="reveal"><p>${inl(c.exampleNote||"Want to see one way to do it? This puts an example into your work cartridge, replacing what's in that slot.")}</p><button class="b go use" type="button">Show me an example</button></div>`:""}`;
+   const u=$(".use",fb);if(u)u.onclick=()=>{c.example(S.H);S.changed();ed.render();u.textContent="Example loaded ✓";u.disabled=true}}
+  else fb.innerHTML=`<div class="nope"><b>Not yet!</b> ${inl(String(r))} <span class="small">${3-fails} ${3-fails===1?"try":"tries"} left.</span></div>`};
+ ctx.ready(false);return d};
 CARD.fix=(c,ctx)=>CARD.code(Object.assign({fix:true},c),ctx);
 CARD.uses=(c,ctx)=>{const d=document.createElement("div");d.className="card uses";
  d.appendChild(pip(c.say||"Here's where real games use this:"));

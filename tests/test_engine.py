@@ -31,6 +31,27 @@ T("while short",`i=0\nwhile (i<5) i+=1`,e=>e.g("i")===5||e.lsrc);
 T("anon fn table",`o={update=function(o) o.x+=1 end,x=1} o:update()`,e=>e.g("o.x")===2||e.lsrc);
 T("multi-line if paren",`a=1 b=2\nif (a==1)\n and b==2 then c=3 end`,e=>e.g("c")===3||e.lsrc);
 T("rnd table",`srand(3) v=rnd({5,6,7})`,e=>[5,6,7].includes(e.g("v")));
+T("poke/peek screen",`cls() poke(0x6000,0x87) a=pget(0,0) b=pget(1,0) c=peek(0x6000)`,e=>e.g("a")===7&&e.g("b")===8&&e.g("c")===0x87||[e.g("a"),e.g("b"),e.g("c")]);
+T("@ and % ops",`poke(0x4300,5,1) a=@0x4300 b=%0x4300 c=10%3`,e=>e.g("a")===5&&e.g("b")===261&&e.g("c")===1||[e.g("a"),e.g("b"),e.g("c")]);
+T("peek multi",`poke(0x4300,1,2,3) a,b,c=peek(0x4300,3)`,e=>e.g("c")===3);
+T("memcpy sprite",`memcpy(0x4300,0x0000,64) a=peek(0x4300+4*2)`,e=>typeof e.g("a")==="number");
+T("sfx memory",`s=peek(0x3200+0)+peek(0x3200+1)*256 spd=peek(0x3200+65)`,e=>e.g("spd")===4&&(e.g("s")&63)===36||[e.g("s"),e.g("spd")]);
+T("music memory",`a=peek(0x3100) d=peek(0x3103)`,e=>((e.g("a")&63)===8&&!!(e.g("a")&0x80)&&!!(e.g("d")&0x40))||[e.g("a"),e.g("d")]);
+T("map lower half",`mset(5,40,77) a=mget(5,40)`,e=>e.g("a")===77);
+T("p8scii",String.raw`?"\fa\#1hi",0,0
+a=pget(0,0)`,e=>e.calls.some(c=>c.f==="print")&&e.g("a")===10||[e.g("a"),e.lsrc]);
+T("wide text",String.raw`w=print("\^whi",0,0,7)`,e=>e.g("w")===16||e.g("w"));
+T("flip loop",`x=0 while true do x+=1 flip() end`,e=>{e.sim(5);return e.g("x")===6||e.g("x")});
+T("flip then callbacks",`n=0 for i=1,3 do n+=1 flip() end function _update() n+=100 end`,e=>{e.sim(6);return e.g("n")>100||e.g("n")});
+T("tline",`cls() tline(0,0,7,0,0,0) a=pget(0,0)`,e=>e.g("a")===4||e.g("a"));
+T("pal table",`pal({[8]=12}) cls() spr(1,0,0) a=pget(2,0)`,e=>e.g("a")===12||e.g("a"));
+T("palt bits",`palt(0b1000000000000001) a=1`,e=>e.trans[0]&&e.trans[15]);
+T("menuitem",`menuitem(1,"restart",function() hit=true end)`,e=>e.menu.length===1);
+T("rrect",`cls() rrectfill(10,10,20,10,3,8) a=pget(10,10) b=pget(15,15)`,e=>e.g("a")===0&&e.g("b")===8||[e.g("a"),e.g("b")]);
+T("stat cpu",`function _update() for i=1,2000 do local a=i*2 end end`,e=>{e.sim(2);const v=e.g("stat(1)");return v>0&&v<5||v});
+T("load cart",`window_dummy=1`,e=>{window.P8CARTS={b:"x=42"};const f=new P8.Engine(null,{silent:true});f.boot('load("b","","hi")');return f.g("x")===42&&f.g("stat(6)")==="hi"||[f.g("x"),f.err]});
+T("p8 roundtrip",`a=1`,e=>{const c=P8.defaultCart();c.gfx[5]=9;c.map[130]=7;c.sfx[3].notes[0]=[12,3,5,1];c.music[2]={f:5,ch:[1,-1,3,-1]};const t=P8.toP8(c,"print(1)");const r=P8.fromP8(t);return r.code==="print(1)"&&r.cart.gfx[5]===9&&r.cart.map[130]===7&&r.cart.sfx[3].notes[0].join()==="12,3,5,1"&&r.cart.music[2].f===5&&r.cart.music[2].ch.join()==="1,-1,3,-1"&&r.cart.sfx[0].spd===4||"mismatch"});
+T("render sfx",`a=1`,e=>{const s=P8.renderSfx(P8.defaultCart().sfx[0]);return s.length===4*4*183&&s.some(v=>Math.abs(v)>0.01)||s.length});
 document.title="done";window.OUT=out;
 '''
 with sync_playwright() as p:

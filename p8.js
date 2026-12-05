@@ -139,8 +139,16 @@ function exprEnd(T,i){ // T[i] first token of the expression; return index of it
 function pre(src){
  const T=tokenize(src);T.push({t:"ws",v:"\n",pre:"",suf:""});
  const nx=k=>{k++;while(k<T.length&&(T[k].t==="ws"||T[k].t==="com"))k++;return k};
+ const P8ESC={"^":"\\6","#":"\\2","*":"\\1","-":"\\3","|":"\\4","+":"\\5"};
+ const primEnd=k=>{if(k>=T.length)return k-1;if(T[k].t==="op"&&T[k].v==="(")return matchFwd(T,k);let e=k;
+  while(e+1<T.length){const u=T[e+1];if(u.t==="op"&&(u.v==="."||u.v===":")&&e+2<T.length&&T[e+2].t==="name"){e+=2;continue}if(u.t==="op"&&(u.v==="["||u.v==="(")){e=matchFwd(T,e+1);continue}break}return e};
+ const prevSig=i=>{let p=i-1;while(p>=0&&(T[p].t==="ws"||T[p].t==="com"))p--;return p<0?null:T[p]};
  for(let i=0;i<T.length;i++){
   const t=T[i];
+  if(t.t==="str"&&(t.v[0]==='"'||t.v[0]==="'")){let o="";for(let k=0;k<t.v.length;k++){const ch=t.v[k];if(ch==="\\"&&k+1<t.v.length){const nx2=t.v[k+1];if(P8ESC[nx2]){o+=P8ESC[nx2];k++;continue}o+=ch+nx2;k++;continue}o+=ch}t.v=o;continue}
+  if(t.t==="op"&&(t.v==="@"||t.v==="$"||t.v==="%")){
+   if(t.v==="%"){const p=prevSig(i);const operand=p&&((p.t==="name"&&!KEYW.has(p.v))||p.t==="num"||p.t==="str"||(p.t==="op"&&")]}".includes(p.v))||(p.t==="name"&&["true","false","nil","end"].includes(p.v)));if(operand)continue}
+   const k=nx(i);const e=primEnd(k);t.v=t.v==="@"?"peek(":t.v==="$"?"peek4(":"peek2(";if(e>=k)T[e].suf+=")";continue}
   if(t.t==="op"&&t.v==="!=")t.v="~=";
   else if(t.t==="op"&&t.v==="\\")t.v="//";
   else if(t.t==="op"&&t.v==="^^")t.v="~";
@@ -229,10 +237,128 @@ function band(a,b) return _f(a)&_f(b) end function bor(a,b) return _f(a)|_f(b) e
 function bnot(a) return ~_f(a) end function shl(a,n) return _f(a)<<n end function shr(a,n) return _f(a)>>n end
 cocreate=coroutine.create costatus=coroutine.status yield=coroutine.yield
 function coresume(c,...) return coroutine.resume(c,...) end
-function menuitem() end function flip() end function extcmd() end
+__menu={}
+function menuitem(i,label,f) if label==nil then __menu[i]=nil _menuitem(i) else __menu[i]=f _menuitem(i,label) end end
+function pal(a,b,p) if type(a)=="table" then for k,v in pairs(a) do _pal(k,v,b) end else _pal(a,b,p) end end
+function load(n,bc,p) _load(n,bc,p) end
+function extcmd() end
+function __start() __mainco=coroutine.create(__mainf) local ok,e=coroutine.resume(__mainco) if not ok then error(e,0) end __alive=coroutine.status(__mainco)~="dead" end
+function __step() local ok,e=coroutine.resume(__mainco) if not ok then error(e,0) end __alive=coroutine.status(__mainco)~="dead" end
+function flip() if __mainco and coroutine.running()==__mainco then coroutine.yield() end end
 function assert(c,msg) if not c then error(msg or "assertion failed!",2) end return c end
 function stop(msg) error("stop: "..tostr(msg or "stopped"),2) end
 `;
+
+/* ---------- cartridge data: sprites, map, flags, sound, music ---------- */
+const NOTE_NAMES=["c","c#","d","d#","e","f","f#","g","g#","a","a#","b"];
+function parseNotes(str,di=0,dv=5,dfx=0){ // "c3 . e3:1:6:2 ..." -> 32 notes [pitch,inst,vol,fx]
+ const out=[];for(const tk of str.trim().split(/\s+/)){if(out.length>=32)break;
+  if(tk==="."){out.push([0,0,0,0]);continue}
+  const [n,i,v,f]=tk.split(":");const m=n.match(/^([a-g]#?)(\d)$/);const p=m?NOTE_NAMES.indexOf(m[1])+12*+m[2]:0;
+  out.push([Math.min(63,p),i?+i:di,v?+v:dv,f?+f:dfx])}
+ while(out.length<32)out.push([0,0,0,0]);return out}
+const mkSfx=(spd,notes,di,dv,dfx,ls=0,le=0)=>({spd,ls,le,notes:parseNotes(notes,di,dv,dfx)});
+const emptySfx=()=>({spd:16,ls:0,le:0,notes:Array.from({length:32},()=>[0,0,0,0])});
+const DEFAULT_SFX=Array.from({length:64},emptySfx);
+Object.assign(DEFAULT_SFX,{
+ 0:mkSfx(4,"c3 e3 g3 c4",3,5,0),                       // jump
+ 1:mkSfx(5,"b4 e5 e5:4:3:5",4,5,0),                    // coin
+ 2:mkSfx(5,"g3 d3 g2:2:5:3",2,6,0),                    // hurt
+ 3:mkSfx(10,"c2 a1 f1 c1 a0",6,7,5),                   // boom
+ 4:mkSfx(3,"c3 e3 g3 c4 e4 g4 c5",3,4,0),              // power-up
+ 5:mkSfx(3,"g3",0,4,0),                                // blip
+ 6:mkSfx(3,"c5 c3:2:5:1",2,5,0),                       // laser
+ 7:mkSfx(2,"c4",6,2,0),                                // step
+ 8:mkSfx(14,"c3 . e3 . g3 . e3 . f3 . a3 . c4 . a3 . g3 . b3 . d4 . b3 . c4 . g3 . e3 . c3 .",5,4,0),
+ 9:mkSfx(14,"c1 . . . c1 . . . f1 . . . f1 . . . g1 . . . g1 . . . c1 . . . c1 . g0 .",1,5,0),
+ 10:mkSfx(14,"c2:0:6:3 . . . c5:6:2:5 . . . c2:0:6:3 . . . c5:6:2:5 . . . c2:0:6:3 . . . c5:6:2:5 . . . c2:0:6:3 . c2:0:5:3 . c5:6:3:5 . . .",0,5,0)});
+const DEFAULT_MUSIC=Array.from({length:64},()=>({f:0,ch:[-1,-1,-1,-1]}));
+DEFAULT_MUSIC[0]={f:3,ch:[8,9,10,-1]};
+function cloneSfx(a){return a.map(s=>({spd:s.spd,ls:s.ls,le:s.le,notes:s.notes.map(n=>n.slice())}))}
+function cloneMusic(a){return a.map(m=>({f:m.f,ch:m.ch.slice()}))}
+function defaultCart(){const map=new Uint8Array(128*32);BASEMAP.forEach((r,y)=>r.forEach((v,x)=>map[y*128+x]=v));
+ const flags=new Uint8Array(256);for(const k in FLAGS)flags[k]=FLAGS[k];
+ return {gfx:SHEET.slice(),map,flags,sfx:cloneSfx(DEFAULT_SFX),music:cloneMusic(DEFAULT_MUSIC)}}
+function cloneCart(c){return {gfx:c.gfx.slice(),map:c.map.slice(),flags:c.flags.slice(),sfx:cloneSfx(c.sfx),music:cloneMusic(c.music)}}
+
+/* ---------- .p8 file export / import ---------- */
+const hx=(v,n)=>(v>>>0).toString(16).padStart(n,"0").slice(-n);
+function toP8(cart,code){
+ let o="pico-8 cartridge // http://www.pico-8.com\nversion 42\n__lua__\n"+String(code||"").replace(/\r/g,"")+"\n__gfx__\n";
+ for(let y=0;y<128;y++){let l="";for(let x=0;x<128;x++)l+=cart.gfx[y*128+x].toString(16);o+=l+"\n"}
+ o+="__gff__\n";for(let r=0;r<2;r++){let l="";for(let i=0;i<128;i++)l+=hx(cart.flags[r*128+i],2);o+=l+"\n"}
+ o+="__map__\n";for(let y=0;y<32;y++){let l="";for(let x=0;x<128;x++)l+=hx(cart.map[y*128+x],2);o+=l+"\n"}
+ o+="__sfx__\n";for(const s of cart.sfx){let l="00"+hx(s.spd,2)+hx(s.ls,2)+hx(s.le,2);for(const n of s.notes)l+=hx(n[0],2)+hx(n[1],1)+hx(n[2],1)+hx(n[3],1);o+=l+"\n"}
+ o+="__music__\n";for(const m of cart.music){o+=hx(m.f,2)+" "+m.ch.map((c,i)=>hx(c<0?0x40|(i+1):c,2)).join("")+"\n"}
+ return o}
+function fromP8(text){
+ const cart=defaultCart();cart.gfx.fill(0);cart.map.fill(0);cart.flags.fill(0);cart.sfx=Array.from({length:64},emptySfx);cart.music=Array.from({length:64},()=>({f:0,ch:[-1,-1,-1,-1]}));
+ const secs={};let cur=null;for(const line of String(text).replace(/\r/g,"").split("\n")){const m=line.match(/^__(\w+)__\s*$/);if(m){cur=m[1];secs[cur]=[];continue}if(cur)secs[cur].push(line)}
+ const code=(secs.lua||[]).join("\n").replace(/\n+$/,"");
+ (secs.gfx||[]).slice(0,128).forEach((l,y)=>{for(let x=0;x<128&&x<l.length;x++)cart.gfx[y*128+x]=parseInt(l[x],16)||0});
+ (secs.gff||[]).slice(0,2).forEach((l,r)=>{for(let i=0;i<128;i++)cart.flags[r*128+i]=parseInt(l.substr(i*2,2),16)||0});
+ (secs.map||[]).slice(0,32).forEach((l,y)=>{for(let x=0;x<128;x++)cart.map[y*128+x]=parseInt(l.substr(x*2,2),16)||0});
+ (secs.sfx||[]).slice(0,64).forEach((l,i)=>{if(l.length<8)return;const s={spd:parseInt(l.substr(2,2),16)||1,ls:parseInt(l.substr(4,2),16)||0,le:parseInt(l.substr(6,2),16)||0,notes:[]};
+  for(let k=0;k<32;k++){const q=l.substr(8+k*5,5);s.notes.push([parseInt(q.substr(0,2),16)||0,parseInt(q[2],16)||0,parseInt(q[3],16)||0,parseInt(q[4],16)||0])}cart.sfx[i]=s});
+ (secs.music||[]).slice(0,64).forEach((l,i)=>{const m=l.match(/^([0-9a-f]{2}) ([0-9a-f]{8})/i);if(!m)return;const ch=[0,1,2,3].map(c=>{const b=parseInt(m[2].substr(c*2,2),16);return b&0x40?-1:b&63});cart.music[i]={f:parseInt(m[1],16)&7,ch}});
+ if(secs.gfx&&secs.gfx.length>64){} // lower gfx rows double as map rows 32-63
+ return {code,cart}}
+
+/* ---------- sound: a small PICO-8-style synth ---------- */
+const SR=22050,TICK=183;
+const tri=p=>p<0.5?4*p-1:3-4*p;
+function wave(inst,ph,ph2,st){switch(inst&7){
+ case 0:return tri(ph);
+ case 1:return ph<0.875?ph/0.875*2-1:(1-ph)/0.125*2-1;
+ case 2:return (2*ph-1)*0.8;
+ case 3:return ph<0.5?0.7:-0.7;
+ case 4:return ph<0.25?0.7:-0.7;
+ case 5:return (tri(ph)+tri((ph*2)%1))*0.55;
+ case 6:return st.nv;
+ case 7:return (tri(ph)+tri(ph2))*0.5;}}
+const pfreq=p=>65.406*Math.pow(2,p/12);
+/* render one sfx into samples. maxLen: samples to produce (loops fill it); trim: drop trailing silent notes */
+function renderSfx(sd,off=0,len=32,maxLen=0,trim=true){
+ const spd=Math.max(1,sd.spd|0),nl=spd*TICK,loop=sd.le>sd.ls;
+ let order=[];const end=Math.min(32,off+len);
+ if(loop&&maxLen){for(let i=off;i<Math.min(sd.le,end);i++)order.push(i);let guard=0;while(order.length*nl<maxLen&&guard++<2000)for(let i=sd.ls;i<sd.le;i++)order.push(i)}
+ else{let e=end;if(trim)while(e>off&&sd.notes[e-1][2]===0)e--;for(let i=off;i<e;i++)order.push(i)}
+ let total=maxLen?Math.min(maxLen,Math.max(order.length*nl,maxLen)):order.length*nl;if(!maxLen&&!order.length)total=0;
+ const out=new Float32Array(Math.max(1,total));let ph=0,ph2=0,vs=0,prevF=0,prevV=0;const st={nv:0,nc:0};
+ for(let k=0;k<order.length;k++){const ni=order[k],n=sd.notes[ni],base=pfreq(n[0]),v0=n[2]/7,fx=n[3];
+  for(let j=0;j<nl;j++){const idx=k*nl+j;if(idx>=total)break;const t=j/nl;let f=base,v=v0;
+   if(fx===1&&k>0){f=prevF+(base-prevF)*t;v=prevV+(v0-prevV)*t}
+   else if(fx===2)f*=1+0.03*Math.sin(idx/SR*2*Math.PI*7);
+   else if(fx===3)f*=(1-t);
+   else if(fx===4)v*=t;else if(fx===5)v*=1-t;
+   else if(fx===6||fx===7){const step=(fx===6?(spd<=8?2:4):(spd<=8?4:8));const g=ni&~3;const tick=Math.floor(j/TICK)+(k*spd);f=pfreq(sd.notes[g+Math.floor(tick/step)%4][0])}
+   ph=(ph+f/SR)%1;ph2=(ph2+f*1.01/SR)%1;st.nc+=f/SR*8;if(st.nc>=1){st.nc%=1;st.nv=Math.random()*2-1}
+   vs+=(v-vs)*0.01;out[idx]=wave(n[1],ph,ph2,st)*vs*0.22}
+  prevF=base;prevV=v0}
+ return out}
+const SY={ctx:null,ch:[null,null,null,null],mus:null,master:null,
+ ok(){try{if(!this.ctx){this.ctx=new (window.AudioContext||window.webkitAudioContext)();this.master=this.ctx.createGain();this.master.connect(this.ctx.destination)}if(this.ctx.state==="suspended")this.ctx.resume();return true}catch(e){return false}},
+ buf(samples){const b=this.ctx.createBuffer(1,samples.length,SR);b.getChannelData(0).set(samples);return b},
+ play(samples,ch,n,when){if(!this.ok())return;this.stopCh(ch);const s=this.ctx.createBufferSource();s.buffer=this.buf(samples);s.connect(this.master);const t=when||this.ctx.currentTime;s.start(t);
+  const rec={src:s,n,end:t+samples.length/SR};this.ch[ch]=rec;s.onended=()=>{if(this.ch[ch]===rec)this.ch[ch]=null}},
+ stopCh(ch){const r=this.ch[ch];if(r){try{r.src.stop()}catch(e){}this.ch[ch]=null}},
+ stopAll(){for(let i=0;i<4;i++)this.stopCh(i);this.stopMusic()},
+ busy(ch){const r=this.ch[ch];return r&&this.ctx&&r.end>this.ctx.currentTime},
+ sfx(sfxd,n,ch,off,len,reserved=0){if(!this.ok())return -1;
+  if(ch===undefined||ch===null||ch<0){ch=-1;for(let i=0;i<4;i++)if(!(reserved>>i&1)&&!this.busy(i)){ch=i;break}
+   if(ch<0)for(let i=3;i>=0;i--)if(!(reserved>>i&1)){ch=i;break}if(ch<0)ch=3}
+  const smp=renderSfx(sfxd[n],off||0,len||32,(sfxd[n].le>sfxd[n].ls)?SR*8:0);this.play(smp,ch,n);return ch},
+ stopMusic(){const m=this.mus;if(!m)return;clearTimeout(m.timer);for(const s of m.srcs)try{s.stop()}catch(e){}this.mus=null},
+ music(sfxd,musd,n,fade,mask){this.stopMusic();if(n<0||!this.ok())return;const m={srcs:[],timer:0,mask:mask||0,pat:n,gain:this.ctx.createGain()};m.gain.connect(this.master);this.mus=m;
+  if(fade>0){m.gain.gain.setValueAtTime(0,this.ctx.currentTime);m.gain.gain.linearRampToValueAtTime(1,this.ctx.currentTime+fade/1000)}
+  const playPat=(p,when)=>{if(this.mus!==m)return;const pat=musd[p];if(!pat||pat.ch.every(c=>c<0)){this.mus=null;return}m.pat=p;
+   let lenS=0;for(const c of pat.ch){if(c<0)continue;const sd=sfxd[c];if(!(sd.le>sd.ls)){lenS=32*Math.max(1,sd.spd)*TICK;break}}
+   if(!lenS){const c=pat.ch.find(c=>c>=0);lenS=32*Math.max(1,sfxd[c].spd)*TICK}
+   pat.ch.forEach((c,i)=>{if(c<0)return;const smp=renderSfx(sfxd[c],0,32,lenS,false);const s=this.ctx.createBufferSource();s.buffer=this.buf(smp.length>lenS?smp.subarray(0,lenS):smp);s.connect(m.gain);s.start(when);m.srcs.push(s);if(m.srcs.length>40)m.srcs.splice(0,m.srcs.length-40)});
+   let nx;if(pat.f&4)nx=-1;else if(pat.f&2){nx=0;for(let q=p;q>=0;q--)if(musd[q].f&1){nx=q;break}}else nx=p+1;
+   const dur=lenS/SR;if(nx<0||nx>63){m.timer=setTimeout(()=>{if(this.mus===m)this.mus=null},dur*1000);return}
+   m.timer=setTimeout(()=>playPat(nx,when+dur),Math.max(0,(when+dur-this.ctx.currentTime-0.25)*1000))};
+  playPat(n,this.ctx.currentTime+0.05)}};
 
 /* ---------- error messages in plain words ---------- */
 function friendly(raw){
@@ -257,35 +383,59 @@ function friendly(raw){
  return {line,say,raw:msg};
 }
 
-/* ---------- audio ---------- */
-let AC=null;
-function beep(n){
- try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();}catch(e){return}
- const now=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
- const P={0:[[330,0],[660,.12]],1:[[988,0],[1318,.07]],2:[[400,0],[120,.2]],3:[[120,0],[40,.35]],4:[[523,0],[784,.08]],5:[[220,0],[220,.1]]}[n%6];
- o.type=n%6===3?"sawtooth":"square";g.gain.setValueAtTime(.06,now);g.gain.exponentialRampToValueAtTime(.001,now+(P[1][1]||.1)+.08);
- o.frequency.setValueAtTime(P[0][0],now);o.frequency.linearRampToValueAtTime(P[1][0],now+P[1][1]+.01);o.start(now);o.stop(now+P[1][1]+.1);
-}
-
 /* ---------- the engine ---------- */
+const FRAME_COST=300000; // Lua instructions that count as "100% CPU" for one 30fps frame (approximate)
 class Engine{
  constructor(canvas,opts={}){
   this.cv=canvas||null;this.cx=canvas?canvas.getContext("2d"):null;this.img=this.cx?this.cx.createImageData(128,128):null;
-  this.onlog=opts.onlog||(()=>{});this.onerror=opts.onerror||(()=>{});this.onstate=opts.onstate||(()=>{});
-  this.silent=!!opts.silent;this.fb=new Uint8Array(16384);this.btns=[0,0];this.latch=[0,0];this.L=null;this.raf=0;
+  this.onlog=opts.onlog||(()=>{});this.onerror=opts.onerror||(()=>{});this.onstate=opts.onstate||(()=>{});this.onframe=opts.onframe||null;
+  this.silent=!!opts.silent;this.cart=opts.cart||null;this.fb=new Uint8Array(16384);this.btns=[0,0];this.latch=[0,0];this.L=null;this.raf=0;
+  this.mouse={x:0,y:0,b:0,w:0};this.keys=[];
  }
  reset(){
-  this.fb.fill(0);this.sheet=SHEET.slice();this.map=BASEMAP.map(r=>r.slice());this.flags=Object.assign({},FLAGS);
+  const c=this.cart||defaultCart();this.rom=c;
+  this.fb.fill(0);this.sheet=c.gfx.slice();this.mapd=c.map.slice();this.flags=c.flags.slice();this.sfxd=cloneSfx(c.sfx);this.musd=cloneMusic(c.music);
+  this.mem=new Uint8Array(0x10000);this.mem[0x5f5c]=0;this.mem[0x5f5d]=0;
   this.dpal=[...Array(16).keys()];this.spal=[...Array(16).keys()];this.trans=Array(16).fill(false);this.trans[0]=true;
-  this.camx=0;this.camy=0;this.clip=[0,0,128,128];this.col=6;this.curx=0;this.cury=0;this.fp=0;
-  this.frames=0;this.prev=[0,0];this.held=[Array(6).fill(0),Array(6).fill(0)];this.calls=[];this.logs=[];this.budget=0;this.err=null;this.cdata=null;
+  this.camx=0;this.camy=0;this.clip=[0,0,128,128];this.col=6;this.curx=0;this.cury=0;this.fp=0;this.fptr=false;
+  this.frames=0;this.held=[Array(6).fill(0),Array(6).fill(0)];this.calls=[];this.logs=[];this.budget=0;this.cost=0;this.err=null;this.cdata=null;this.flipMode=false;this.param=this.param||"";
+  this.menu=[];
  }
+ /* --- map: rows 0-31 own memory, rows 32-63 share the lower sprite sheet --- */
+ mg(x,y){if(x<0||x>127||y<0||y>63)return 0;if(y<32)return this.mapd[y*128+x];const a=(y-32)*128+x;return this.sheet[0x2000+a*2]|(this.sheet[0x2000+a*2+1]<<4)}
+ ms(x,y,v){if(x<0||x>127||y<0||y>63)return;v&=255;if(y<32){this.mapd[y*128+x]=v;return}const a=(y-32)*128+x;this.sheet[0x2000+a*2]=v&15;this.sheet[0x2000+a*2+1]=v>>4}
+ /* --- memory --- */
+ rd(a){a=a&0xffff;
+  if(a<0x2000)return this.sheet[a*2]|(this.sheet[a*2+1]<<4);
+  if(a<0x3000)return this.mapd[a-0x2000];
+  if(a<0x3100)return this.flags[a-0x3000];
+  if(a<0x3200){const i=a-0x3100,p=i>>2,c=i&3,m=this.musd[p];const ch=m.ch[c];return (ch<0?0x40|(c+1):ch)|((m.f>>c&1)&&c<3?0x80:0)}
+  if(a<0x4300){const i=a-0x3200,n=Math.floor(i/68),o=i%68,s=this.sfxd[n];if(o<64){const q=s.notes[o>>1],w=q[0]|(q[1]<<6)|(q[2]<<9)|(q[3]<<12);return o&1?w>>8:w&255}return [0,s.spd,s.ls,s.le][o-64]}
+  if(a>=0x5f00&&a<0x5f10)return this.dpal[a-0x5f00]|(this.trans[a-0x5f00]?0x10:0);
+  if(a>=0x5f10&&a<0x5f20)return this.spal[a-0x5f10];
+  if(a>=0x6000&&a<0x8000){const k=(a-0x6000)*2;return this.fb[k]|(this.fb[k+1]<<4)}
+  return this.mem[a]}
+ wr(a,v){a=a&0xffff;v=v&255;
+  if(a<0x2000){this.sheet[a*2]=v&15;this.sheet[a*2+1]=v>>4;return}
+  if(a<0x3000){this.mapd[a-0x2000]=v;return}
+  if(a<0x3100){this.flags[a-0x3000]=v;return}
+  if(a<0x3200){const i=a-0x3100,p=i>>2,c=i&3,m=this.musd[p];m.ch[c]=v&0x40?-1:v&63;if(c<3)m.f=(m.f&~(1<<c))|((v>>7)<<c);return}
+  if(a<0x4300){const i=a-0x3200,n=Math.floor(i/68),o=i%68,s=this.sfxd[n];if(o<64){const q=s.notes[o>>1];let w=q[0]|(q[1]<<6)|(q[2]<<9)|(q[3]<<12);w=o&1?(w&255)|(v<<8):(w&0xff00)|v;q[0]=w&63;q[1]=w>>6&7;q[2]=w>>9&7;q[3]=w>>12&7;return}if(o===65)s.spd=v;else if(o===66)s.ls=v;else if(o===67)s.le=v;return}
+  if(a>=0x5f00&&a<0x5f10){this.dpal[a-0x5f00]=v&15;this.trans[a-0x5f00]=!!(v&0x10);return}
+  if(a>=0x5f10&&a<0x5f20){this.spal[a-0x5f10]=v;return}
+  if(a>=0x6000&&a<0x8000){const k=(a-0x6000)*2;this.fb[k]=v&15;this.fb[k+1]=v>>4;return}
+  this.mem[a]=v}
+ romrd(a){const save=[this.sheet,this.mapd,this.flags,this.sfxd,this.musd];const c=this.rom;this.sheet=c.gfx;this.mapd=c.map;this.flags=c.flags;this.sfxd=c.sfx;this.musd=c.music;const v=a<0x4300?this.rd(a):0;[this.sheet,this.mapd,this.flags,this.sfxd,this.musd]=save;return v}
  /* --- pixel helpers --- */
  px(x,y,c){x=Math.floor(x)-this.camx;y=Math.floor(y)-this.camy;const k=this.clip;if(x<k[0]||y<k[1]||x>=k[0]+k[2]||y>=k[1]+k[3])return;
   let cc=c&15;if(this.fp){const bit=15-((y&3)*4+(x&3));if((this.fp>>bit)&1){if(this.fptr)return;cc=(c>>4)&15}}
   this.fb[y*128+x]=this.dpal[cc]&15}
+ raw(x,y,c){x=Math.floor(x)-this.camx;y=Math.floor(y)-this.camy;const k=this.clip;if(x<k[0]||y<k[1]||x>=k[0]+k[2]||y>=k[1]+k[3])return;this.fb[y*128+x]=this.dpal[c&15]&15}
  C(c){if(c===undefined||c===null)return this.col;this.col=c|0;return c|0}
  hline(x0,x1,y,c){if(x0>x1)[x0,x1]=[x1,x0];for(let x=Math.round(x0);x<=Math.round(x1);x++)this.px(x,y,c)}
+ glyph(ch,x,y,c,wide,tall){const sx=wide?2:1,sy=tall?2:1;const w=WIDE[ch];
+  if(w){for(let j=0;j<35;j++)if(w[j]==="1")for(let a=0;a<sx;a++)for(let b=0;b<sy;b++)this.raw(x+(j%7)*sx+a,y+Math.floor(j/7)*sy+b,c);return 8*sx}
+  const g=F[ch.toLowerCase()]||F["?"];for(let j=0;j<15;j++)if(g[j]==="1")for(let a=0;a<sx;a++)for(let b=0;b<sy;b++)this.raw(x+(j%3)*sx+a,y+Math.floor(j/3)*sy+b,c);return 4*sx}
  /* --- api --- */
  api(){
   const E=this;
@@ -299,6 +449,8 @@ class Engine{
    rect(x0,y0,x1,y1,c){c=E.C(c);E.log("rect",[x0,y0,x1,y1,c]);[x0,x1]=[Math.min(x0,x1),Math.max(x0,x1)];[y0,y1]=[Math.min(y0,y1),Math.max(y0,y1)];
     E.hline(x0,x1,y0,c);E.hline(x0,x1,y1,c);for(let y=Math.round(y0);y<=Math.round(y1);y++){E.px(x0,y,c);E.px(x1,y,c)}},
    rectfill(x0,y0,x1,y1,c){c=E.C(c);E.log("rectfill",[x0,y0,x1,y1,c]);[y0,y1]=[Math.min(y0,y1),Math.max(y0,y1)];for(let y=Math.round(y0);y<=Math.round(y1);y++)E.hline(x0,x1,y,c)},
+   rrect(x,y,w,h,r,c){c=E.C(c);E.log("rrect",[x,y,w,h,r,c]);E.rround(x,y,w,h,r||0,c,false)},
+   rrectfill(x,y,w,h,r,c){c=E.C(c);E.log("rrectfill",[x,y,w,h,r,c]);E.rround(x,y,w,h,r||0,c,true)},
    circ(x,y,r,c){c=E.C(c);r=Math.floor(r??4);E.log("circ",[x,y,r,c]);x=Math.floor(x);y=Math.floor(y);let a=r,b=0,d=1-r;
     while(b<=a){for(const [p,q] of [[a,b],[b,a],[-a,b],[-b,a],[a,-b],[b,-a],[-a,-b],[-b,-a]])E.px(x+p,y+q,c);b++;if(d<0)d+=2*b+1;else{a--;d+=2*(b-a)+1}}},
    circfill(x,y,r,c){c=E.C(c);r=Math.floor(r??4);E.log("circfill",[x,y,r,c]);x=Math.floor(x);y=Math.floor(y);let a=r,b=0,d=1-r;
@@ -306,50 +458,76 @@ class Engine{
    oval(x0,y0,x1,y1,c){c=E.C(c);E.log("oval",[x0,y0,x1,y1,c]);E.ellipse(x0,y0,x1,y1,c,false)},
    ovalfill(x0,y0,x1,y1,c){c=E.C(c);E.log("ovalfill",[x0,y0,x1,y1,c]);E.ellipse(x0,y0,x1,y1,c,true)},
    _print(s,x,y,c){c=E.C(c);const nocoord=x===undefined||x===null;if(nocoord){x=E.curx;y=E.cury}
-    E.log("print",[s,x,y,c]);let cx=x,cy=y;const chars=[...String(s)];
+    E.log("print",[s,x,y,c]);let cx=x,cy=y,maxx=x,bg=-1,wide=false,tall=false,lh=6;const chars=[...String(s)];
     for(let i=0;i<chars.length;i++){let ch=chars[i];
-     if(ch==="\n"){cx=x;cy+=6;continue}
+     if(ch==="\n"){cx=x;cy+=lh;lh=6;continue}
+     if(ch==="\r"){cx=x;continue}
      if(ch==="\f"&&i+1<chars.length){c=parseInt(chars[++i],16)||0;continue}
-     if(ch==="\uFE0F")continue;
-     const w=WIDE[ch];if(w){for(let j=0;j<35;j++)if(w[j]==="1")E.px(cx+j%7,cy+Math.floor(j/7),c);cx+=8;continue}
-     const g=F[ch.toLowerCase()]||F["?"];for(let j=0;j<15;j++)if(g[j]==="1")E.px(cx+j%3,cy+Math.floor(j/3),c);cx+=4}
-    if(nocoord){E.cury=cy+6;if(E.cury>122){E.scroll();E.cury=122}}else{E.curx=x;E.cury=cy+6}return cx},
+     if(ch==="\x02"&&i+1<chars.length){bg=parseInt(chars[++i],16);continue}
+     if(ch==="\x01"&&i+2<chars.length){const n=parseInt(chars[++i],16)||0,r=chars[++i];for(let k=0;k<n;k++)cx+=E.glyph(r,cx,cy,c,wide,tall);continue}
+     if(ch==="\x06"&&i+1<chars.length){const k=chars[++i];if(k==="w")wide=true;else if(k==="t")tall=true;else if(k==="-"){const q=chars[++i];if(q==="w")wide=false;if(q==="t")tall=false}else if(k==="c"){E.fb.fill(E.dpal[parseInt(chars[++i],16)&15]&15);cx=x=0;cy=0}continue}
+     if(ch==="\x03"||ch==="\x04"||ch==="\x05"){i++;continue}
+     if(ch==="️"||ch==="\x07")continue;
+     const adv=(WIDE[ch]?8:4)*(wide?2:1);if(bg>=0)for(let a=0;a<adv;a++)for(let b=0;b<6*(tall?2:1);b++)E.raw(cx+a,cy-1+b,bg);
+     cx+=E.glyph(ch,cx,cy,c,wide,tall);if(tall)lh=12;maxx=Math.max(maxx,cx)}
+    if(nocoord){E.cury=cy+lh;if(E.cury>122){E.scroll();E.cury=122}}else{E.curx=x;E.cury=cy+lh}return Math.max(maxx,cx)},
    cursor(x,y,c){E.curx=x||0;E.cury=y||0;if(c!=null)E.col=c},
    color(c){E.col=(c??6)|0},
    camera(x,y){E.camx=Math.floor(x||0);E.camy=Math.floor(y||0);E.log("camera",[x||0,y||0])},
    clip(x,y,w,h){if(x==null)E.clip=[0,0,128,128];else E.clip=[x|0,y|0,w|0,h|0]},
-   pal(a,b,p){if(a==null){E.dpal=[...Array(16).keys()];E.spal=[...Array(16).keys()];return}if(p===1)E.spal[a&15]=b;else E.dpal[a&15]=b&15},
-   palt(c,t){if(c==null){E.trans=Array(16).fill(false);E.trans[0]=true;return}E.trans[c&15]=!!t},
+   _pal(a,b,p){if(a==null){E.dpal=[...Array(16).keys()];E.spal=[...Array(16).keys()];E.trans=Array(16).fill(false);E.trans[0]=true;return}if(p===1)E.spal[a&15]=b;else E.dpal[a&15]=b&15},
+   palt(c,t){if(c==null){E.trans=Array(16).fill(false);E.trans[0]=true;return}if(t===undefined){for(let i=0;i<16;i++)E.trans[i]=!!((c>>(15-i))&1);return}E.trans[c&15]=!!t},
    fillp(p){if(p==null||p===0){E.fp=0;E.fptr=false;return}E.fp=Math.floor(p)&0xffff;E.fptr=(p%1)!==0},
    spr(n,x,y,w,h,fx,fy){n=Math.floor(n||0);w=w||1;h=h||1;E.log("spr",[n,x,y,w,h,!!fx,!!fy]);
     const W=Math.floor(w*8),H=Math.floor(h*8),sx=(n%16)*8,sy=Math.floor(n/16)*8;
-    for(let j=0;j<H;j++)for(let i=0;i<W;i++){const c=E.sheet[(sy+(fy?H-1-j:j))*128+sx+(fx?W-1-i:i)];if(c===undefined||E.trans[c])continue;E.pxs(x+i,y+j,c)}},
+    for(let j=0;j<H;j++)for(let i=0;i<W;i++){const c=E.sheet[(sy+(fy?H-1-j:j))*128+sx+(fx?W-1-i:i)];if(c===undefined||E.trans[c])continue;E.px(x+i,y+j,c)}},
    sspr(sx,sy,sw,sh,dx,dy,dw,dh,fx,fy){dw=dw??sw;dh=dh??sh;E.log("sspr",[sx,sy,sw,sh,dx,dy,dw,dh]);
-    for(let j=0;j<Math.floor(dh);j++)for(let i=0;i<Math.floor(dw);i++){const u=Math.floor(sx+(fx?dw-1-i:i)*sw/dw),v=Math.floor(sy+(fy?dh-1-j:j)*sh/dh);if(u<0||v<0||u>127||v>127)continue;const c=E.sheet[v*128+u];if(E.trans[c])continue;E.pxs(dx+i,dy+j,c)}},
+    for(let j=0;j<Math.floor(dh);j++)for(let i=0;i<Math.floor(dw);i++){const u=Math.floor(sx+(fx?dw-1-i:i)*sw/dw),v=Math.floor(sy+(fy?dh-1-j:j)*sh/dh);if(u<0||v<0||u>127||v>127)continue;const c=E.sheet[v*128+u];if(E.trans[c])continue;E.px(dx+i,dy+j,c)}},
    sget(x,y){x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>127||y>127)return 0;return E.sheet[y*128+x]},
    sset(x,y,c){x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>127||y>127)return;E.sheet[y*128+x]=E.C(c)&15},
-   fget(n,f){const v=E.flags[Math.floor(n||0)]||0;if(f==null)return v;return ((v>>f)&1)===1},
-   fset(n,f,v){n=Math.floor(n);if(v===undefined){E.flags[n]=f|0;return}const b=1<<f;E.flags[n]=v?(E.flags[n]|b):(E.flags[n]&~b)},
-   mget(x,y){x=Math.floor(x);y=Math.floor(y);return (E.map[y]&&E.map[y][x])||0},
-   mset(x,y,v){x=Math.floor(x);y=Math.floor(y);if(E.map[y]&&x>=0&&x<E.map[y].length)E.map[y][x]=v|0},
-   map(cx,cy,sx,sy,w,h,layer){cx=Math.floor(cx||0);cy=Math.floor(cy||0);sx=sx||0;sy=sy||0;w=w??32;h=h??16;E.log("map",[cx,cy,sx,sy,w,h,layer]);
-    const api=E._api;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const n=E.map[cy+j]?E.map[cy+j][cx+i]:0;if(!n)continue;if(layer&&!((E.flags[n]||0)&layer))continue;E.drawspr(n,sx+i*8,sy+j*8)}},
-   btn(b,p){p=p||0;if(b==null)return E.held[p].reduce((a,v,i)=>a|(v?1<<i:0),0);return !!E.held[p][b]},
-   btnp(b,p){p=p||0;const f=k=>{const h=E.held[p][k];return h===1||(h>15&&(h-16)%4===0)};if(b==null){let m=0;for(let k=0;k<6;k++)if(f(k))m|=1<<k;return m}return f(b)},
-   sfx(n){E.log("sfx",[n]);if(n>=0&&!E.silent)beep(n|0);E.note("♪ sfx("+n+")")},
-   music(n){E.log("music",[n]);E.note(n<0?"♪ music stopped":"♪ music("+n+") (songs play in real PICO-8)")},
+   fget(n,f){const v=E.flags[Math.floor(n||0)&255]||0;if(f==null)return v;return ((v>>f)&1)===1},
+   fset(n,f,v){n=Math.floor(n)&255;if(v===undefined){E.flags[n]=f|0;return}const b=1<<f;E.flags[n]=v?(E.flags[n]|b):(E.flags[n]&~b)},
+   mget(x,y){return E.mg(Math.floor(x),Math.floor(y))},
+   mset(x,y,v){E.ms(Math.floor(x),Math.floor(y),v|0)},
+   map(cx,cy,sx,sy,w,h,layer){cx=Math.floor(cx||0);cy=Math.floor(cy||0);sx=sx||0;sy=sy||0;w=w??128;h=h??32;E.log("map",[cx,cy,sx,sy,w,h,layer]);
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){const n=E.mg(cx+i,cy+j);if(!n)continue;if(layer&&!((E.flags[n]||0)&layer))continue;E.drawspr(n,sx+i*8,sy+j*8)}},
+   tline(x0,y0,x1,y1,mx,my,mdx,mdy,layer){E.log("tline",[x0,y0,x1,y1,mx,my]);mdx=mdx??0.125;mdy=mdy??0;x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);
+    const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let i=0;i<=n;i++){const px=n?Math.round(x0+(x1-x0)*i/n):x0,py=n?Math.round(y0+(y1-y0)*i/n):y0;
+     const tx=Math.floor(mx),ty=Math.floor(my),t=E.mg(tx&127,ty&63);if(t&&!(layer&&!((E.flags[t]||0)&layer))){const u=Math.floor((mx-tx)*8)&7,v=Math.floor((my-ty)*8)&7;const c=E.sheet[(Math.floor(t/16)*8+v)*128+(t%16)*8+u];if(!E.trans[c])E.px(px,py,c)}
+     mx+=mdx;my+=mdy}},
+   btn(b,p){p=p||0;if(b==null)return E.held[p].reduce((a,v,i)=>a|(v?1<<i:0),0)|(E.held[1].reduce((a,v,i)=>a|(v?1<<i:0),0)<<8);return !!E.held[p][b]},
+   btnp(b,p){p=p||0;const d=E.mem[0x5f5c]||15,r=E.mem[0x5f5d]||4;const f=k=>{const h=E.held[p][k];if(h===1)return true;if(d===255)return false;return h>d&&(h-d-1)%r===0};
+    if(b==null){let m=0;for(let k=0;k<6;k++)if(f(k))m|=1<<k;return m}return f(b)},
+   sfx(n,ch,off,len){n=n|0;E.log("sfx",[n,ch]);E.note("♪ sfx("+n+")");if(E.silent)return;
+    if(n===-1){if(ch==null||ch<0)for(let i=0;i<4;i++)SY.stopCh(i);else SY.stopCh(ch);return}if(n===-2){if(ch!=null)SY.stopCh(ch);return}
+    if(n>=0&&n<64)SY.sfx(E.sfxd,n,ch,off,len,SY.mus?SY.mus.mask:0)},
+   music(n,fade,mask){n=n??0;E.log("music",[n]);E.note(n<0?"♪ music stopped":"♪ music("+n+")");if(E.silent)return;if(n<0){SY.stopMusic();return}SY.music(E.sfxd,E.musd,n|0,fade||0,mask||0)},
    t(){return E.frames/E.fps},time(){return E.frames/E.fps},
-   stat(n){return {0:42,1:0.12,7:E.fps}[n]||0},
+   stat(n){switch(n){case 0:return 64;case 1:return Math.min(9.99,+(E.cost/(FRAME_COST*30/E.fps)).toFixed(3));case 6:return E.param||"";case 7:return E.fps;
+    case 30:return E.mem[0x5f2d]&1?E.keys.length>0:false;case 31:return E.mem[0x5f2d]&1&&E.keys.length?E.keys.shift():"";
+    case 32:return E.mouse.x;case 33:return E.mouse.y;case 34:return E.mem[0x5f2d]&1?E.mouse.b:0;case 36:{const w=E.mouse.w;E.mouse.w=0;return w}
+    case 46:case 47:case 48:case 49:{const r=SY.ch[n-46];return r&&SY.ctx&&r.end>SY.ctx.currentTime?r.n:-1}
+    case 54:return SY.mus?SY.mus.pat:-1}return 0},
    printh(s){E.note(String(s))},
    cartdata(id){E.cdata="p8q_"+id;try{E.cvals=JSON.parse(localStorage.getItem(E.cdata)||"{}")}catch(e){E.cvals={}}},
    dget(i){return (E.cvals&&E.cvals[i])||0},
    dset(i,v){if(!E.cvals)return;E.cvals[i]=v;try{localStorage.setItem(E.cdata,JSON.stringify(E.cvals))}catch(e){}},
-   peek(a){if(a>=0x6000&&a<0x8000){const k=(a-0x6000)*2;return E.fb[k]|(E.fb[k+1]<<4)}return 0},
-   poke(a,v){if(a>=0x6000&&a<0x8000){const k=(a-0x6000)*2;E.fb[k]=v&15;E.fb[k+1]=(v>>4)&15}},
-   memset(){},memcpy(){},reload(){},cstore(){},
+   peek(a,n){a=Math.floor(a||0);n=n||1;if(n===1)return E.rd(a);const r=[];for(let i=0;i<n;i++)r.push(E.rd(a+i));return r},
+   poke(a,...v){a=Math.floor(a||0);v.forEach((b,i)=>E.wr(a+i,b|0))},
+   peek2(a){a=Math.floor(a);let v=E.rd(a)|(E.rd(a+1)<<8);return v>=32768?v-65536:v},
+   poke2(a,v){a=Math.floor(a);v=Math.floor(v)&0xffff;E.wr(a,v);E.wr(a+1,v>>8)},
+   peek4(a){a=Math.floor(a);let v=(E.rd(a)|(E.rd(a+1)<<8)|(E.rd(a+2)<<16)|(E.rd(a+3)<<24));return v/65536},
+   poke4(a,v){a=Math.floor(a);const iv=Math.round(v*65536)|0;for(let i=0;i<4;i++)E.wr(a+i,(iv>>(8*i))&255)},
+   memcpy(d,s,n){d=Math.floor(d);s=Math.floor(s);n=Math.floor(n);const tmp=[];for(let i=0;i<n;i++)tmp.push(E.rd(s+i));for(let i=0;i<n;i++)E.wr(d+i,tmp[i])},
+   memset(d,v,n){d=Math.floor(d);n=Math.floor(n);for(let i=0;i<n;i++)E.wr(d+i,v)},
+   reload(d,s,n){if(d==null){d=0;s=0;n=0x4300}d=Math.floor(d);s=Math.floor(s??d);n=Math.floor(n??0x4300);for(let i=0;i<n;i++)E.wr(d+i,E.romrd(s+i))},
+   cstore(){},
+   _menuitem(i,label){if(label==null)E.menu=E.menu.filter(m=>m.i!==i);else{E.menu=E.menu.filter(m=>m.i!==i);E.menu.push({i,label})}E.note("☰ pause menu: "+E.menu.map(m=>m.label).join(", "))},
+   _load(name,bc,param){const C=window.P8CARTS||{};if(!C[name])throw new Error("load: there's no cart called "+name);E.pendingLoad={code:C[name],param:param||"",bc:bc||""};throw new Error("__load__")},
   };
  }
- pxs(x,y,c){this.px(x,y,this.dpal[c]===undefined?c:c)}
+ rround(x,y,w,h,r,c,fill){r=Math.max(0,Math.min(r,Math.floor(Math.min(w,h)/2)));for(let j=0;j<h;j++){let inset=0;const dy=j<r?r-j-0.5:j>=h-r?j-(h-r)+0.5:-1;if(dy>=0)inset=Math.round(r-Math.sqrt(Math.max(0,r*r-dy*dy)));
+  if(fill)this.hline(x+inset,x+w-1-inset,y+j,c);else if(j===0||j===h-1)this.hline(x+inset,x+w-1-inset,y+j,c);else{this.px(x+inset,y+j,c);this.px(x+w-1-inset,y+j,c)}}}
  drawspr(n,x,y){const sx=(n%16)*8,sy=Math.floor(n/16)*8;for(let j=0;j<8;j++)for(let i=0;i<8;i++){const c=this.sheet[(sy+j)*128+sx+i];if(this.trans[c])continue;this.px(x+i,y+j,c)}}
  ellipse(x0,y0,x1,y1,c,fill){if(x0>x1)[x0,x1]=[x1,x0];if(y0>y1)[y0,y1]=[y1,y0];const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2,ry=(y1-y0)/2;
   for(let y=Math.round(y0);y<=Math.round(y1);y++){const dy=(y-cy)/(ry||1),w=rx*Math.sqrt(Math.max(0,1-dy*dy));if(fill)this.hline(cx-w,cx+w,y,c);else{this.px(cx-w,y,c);this.px(cx+w,y,c)}}
@@ -367,43 +545,51 @@ class Engine{
   for(const name in api){const fn=api[name];
    lua.lua_pushjsfunction(L,function(L){const n=lua.lua_gettop(L),args=[];for(let i=1;i<=n;i++)args.push(E.getv(L,i));
     let r;try{r=fn.apply(null,args)}catch(e){return lauxlib.luaL_error(L,to_luastring(String(e.message||e)))}
-    if(r===undefined)return 0;E.pushv(L,r);return 1});
+    if(r===undefined)return 0;if(Array.isArray(r)){r.forEach(v=>E.pushv(L,v));return r.length}E.pushv(L,r);return 1});
    lua.lua_setglobal(L,to_luastring(name));}
   lua.lua_sethook(L,(L)=>{E.budget+=1000;if(E.budget>E.limit)lauxlib.luaL_error(L,to_luastring("too long: your code ran for too long. Is there a loop that never ends?"))},lua.LUA_MASKCOUNT,1000);
   this.exec(PRELUDE,"prelude");
   this.fps=30;this.limit=8e6;
   const lsrc=pre(src);this.lsrc=lsrc;
-  if(!this.exec(lsrc,"cart"))return false;
-  this.hasUpdate=this.isfn("_update60")?"_update60":(this.isfn("_update")?"_update":null);this.fps=this.hasUpdate==="_update60"?60:30;
-  this.hasDraw=this.isfn("_draw");
-  if(this.isfn("_init")&&!this.callg("_init"))return false;
+  if(!this.exec("__mainf=function(...) "+lsrc+"\nend","cart"))return false;
+  if(!this.exec("__start()","boot"))return false;
+  this.flipMode=this.g("__alive")===true;
+  if(!this.flipMode&&!this.afterMain())return false;
   this.limit=4e6;
   this.blit();return true;
  }
+ afterMain(){
+  this.hasUpdate=this.isfn("_update60")?"_update60":(this.isfn("_update")?"_update":null);this.fps=this.hasUpdate==="_update60"?60:30;
+  this.hasDraw=this.isfn("_draw");
+  if(this.isfn("_init")&&!this.callg("_init"))return false;return true}
  exec(code,name){const L=this.L;this.budget=0;
   let st=lauxlib.luaL_loadbuffer(L,to_luastring(code),null,to_luastring(name));
   if(st===lua.LUA_OK)st=lua.lua_pcall(L,0,0,0);
   if(st!==lua.LUA_OK){const raw=lua.lua_tojsstring(L,-1)||"error";lua.lua_pop(L,1);this.fail(raw);return false}return true}
  isfn(n){if(!this.L)return false;const t=lua.lua_getglobal(this.L,to_luastring(n));lua.lua_pop(this.L,1);return t===lua.LUA_TFUNCTION}
- callg(n){const L=this.L;this.budget=0;lua.lua_getglobal(L,to_luastring(n));const st=lua.lua_pcall(L,0,0,0);if(st!==lua.LUA_OK){const raw=lua.lua_tojsstring(L,-1)||"error";lua.lua_pop(L,1);this.fail(raw);return false}return true}
- fail(raw){raw=String(raw).replace(/^\[string "([^"]*)"\]/,"$1");this.err=friendly(raw);this.stop();this.blit();this.onerror(this.err)}
+ callg(n){const L=this.L;lua.lua_getglobal(L,to_luastring(n));const st=lua.lua_pcall(L,0,0,0);if(st!==lua.LUA_OK){const raw=lua.lua_tojsstring(L,-1)||"error";lua.lua_pop(L,1);this.fail(raw);return false}return true}
+ fail(raw){raw=String(raw).replace(/^\[string "([^"]*)"\]/,"$1");
+  if(/__load__/.test(raw)&&this.pendingLoad){const p=this.pendingLoad;this.pendingLoad=null;this.param=p.param;this.note("⏏ load: switched cartridge");const run=this.running;const ok=this.boot(p.code);if(ok&&run)this.play();return}
+  this.err=friendly(raw);this.stop();this.blit();this.onerror(this.err)}
  step(){
   for(let p=0;p<2;p++){const m=this.btns[p]|this.latch[p];for(let b=0;b<6;b++)this.held[p][b]=m>>b&1?this.held[p][b]+1:0;this.latch[p]=0}
+  this.budget=0;
+  if(this.flipMode){if(!this.exec("__step()","boot"))return false;if(this.err)return false;if(this.g("__alive")!==true){this.flipMode=false;if(!this.afterMain())return false}this.cost=this.budget;this.frames++;return true}
   if(this.hasUpdate&&!this.callg(this.hasUpdate))return false;
   if(this.hasDraw&&!this.callg("_draw"))return false;
-  this.frames++;return true;
+  this.cost=this.budget;this.frames++;return true;
  }
- get loops(){return !!(this.hasUpdate||this.hasDraw)}
+ get loops(){return !!(this.hasUpdate||this.hasDraw||this.flipMode)}
  play(){ // realtime loop on screen
   if(!this.loops||this.err)return;
   let last=performance.now(),acc=0;const dt=1000/this.fps;this.running=true;this.onstate(true);
   const tick=now=>{if(!this.running)return;acc+=Math.min(100,now-last);last=now;let n=0;
    while(acc>=dt&&n<4){acc-=dt;n++;if(!this.step())return;}
-   if(n)this.blit();this.raf=requestAnimationFrame(tick)};
+   if(n){this.blit();if(this.onframe)this.onframe()}this.raf=requestAnimationFrame(tick)};
   this.raf=requestAnimationFrame(tick);
  }
- stop(){if(this.running){this.running=false;cancelAnimationFrame(this.raf);this.onstate(false)}}
- run(src){const ok=this.boot(src);if(ok)this.play();return ok}
+ stop(){if(this.running){this.running=false;cancelAnimationFrame(this.raf);this.onstate(false);if(!this.silent)SY.stopAll()}}
+ run(src){if(!this.silent)SY.ok();const ok=this.boot(src);if(ok)this.play();return ok}
  /* simulate frames for checking: hold = {frame:mask} or a fixed mask */
  sim(n,hold){for(let i=0;i<n;i++){const m=typeof hold==="function"?hold(i):(hold||0);this.btns[0]=m;if(this.err)return false;if(!this.step())return false}this.btns[0]=0;return true}
  g(expr){ // evaluate a lua expression and return a js value
@@ -421,7 +607,7 @@ class Engine{
 }
 
 /* ---------- syntax colouring (PICO-8 style) ---------- */
-const API=new Set("print cls pset pget line rect rectfill circ circfill oval ovalfill spr sspr sget sset fget fset pal palt fillp camera clip color cursor map mget mset btn btnp sfx music add del deli count all foreach pairs ipairs flr ceil abs min max mid sqrt sin cos atan2 rnd srand sgn band bor bxor bnot shl shr sub tostr tonum split ord chr type time t cocreate coresume costatus yield peek poke memcpy memset cartdata dget dset menuitem stat printh stop assert setmetatable getmetatable _init _update _update60 _draw".split(" "));
+const API=new Set("rrect rrectfill tline peek2 poke2 peek4 poke4 reload cstore load print cls pset pget line rect rectfill circ circfill oval ovalfill spr sspr sget sset fget fset pal palt fillp camera clip color cursor map mget mset btn btnp sfx music add del deli count all foreach pairs ipairs flr ceil abs min max mid sqrt sin cos atan2 rnd srand sgn band bor bxor bnot shl shr sub tostr tonum split ord chr type time t cocreate coresume costatus yield peek poke memcpy memset cartdata dget dset menuitem stat printh stop assert setmetatable getmetatable _init _update _update60 _draw".split(" "));
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function hl(code){
  let out="";const re=/(--\[\[[\s\S]*?(?:\]\]|$)|--[^\n]*)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(0x[0-9a-fA-F.]+|0b[01.]+|\d+\.?\d*|\.\d+)|([A-Za-z_][A-Za-z0-9_]*)|([^\sA-Za-z0-9_])|(\s+)/g;let m;
@@ -432,5 +618,5 @@ function hl(code){
  return out}
 
 function tokens(src){let n=0;for(const t of tokenize(src)){if(t.t==="ws"||t.t==="com")continue;if(t.t==="name"&&(t.v==="end"||t.v==="local"))continue;if(t.t==="op"&&[",",".",":",";",")","]","}"].includes(t.v))continue;n++}return n}
-window.P8={tokens,Engine,pre,PAL,SPRITE_NAMES,SPR,hl,friendly,MAPROWS};
+window.P8={SY,renderSfx,defaultCart,cloneCart,toP8,fromP8,NOTE_NAMES,pfreq,tokens,Engine,pre,PAL,SPRITE_NAMES,SPR,hl,friendly,MAPROWS};
 })();
