@@ -33,3 +33,10 @@ python3 tests/test_lessons.py
 Settings → Pages → Deploy from a branch → `main` / root. The site is plain static files, no build step.
 
 PICO-8 is made by Lexaloffle Games. This guide is a fan-made learning resource and isn't affiliated with Lexaloffle.
+
+## Learning layer
+
+- **Boss levels**: every world ends with a boss. You get goals and a checklist, with no hints. Most also have a **review** challenge that mixes older topics.
+- **Sandbox** (`#sandbox`): saved projects, a token counter and a CPU meter, the full Studio editors, and `.p8` export and import (download, copy, open a file or paste).
+- **Skills & badges** (`#skills`): a skill tree of the worlds and 20 badges.
+- **Glossary** (`#glossary`): a searchable reference with runnable examples, links to the mission that teaches each topic, and a compact cheat-sheet view.

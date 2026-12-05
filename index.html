@@ -226,6 +226,65 @@ i[class^="k-"]{font-style:normal}.k-k{color:#ff77a8}.k-a{color:#00e436}.k-n{colo
 .learned{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 18px}
 .learned h3{font-size:20px;margin-bottom:6px}.learned ul{margin:0;padding-left:22px}
 @media(max-width:900px){.pg{grid-template-columns:minmax(0,1fr)}.pg .scr{max-width:380px;width:100%;justify-self:center}.pg.solo{grid-template-columns:minmax(0,1fr)}}
+
+/* boss */
+.node.boss .dot{border-radius:14px;border-width:4px;font-size:26px;background:color-mix(in srgb,var(--wc) 18%,var(--card))}
+.node.boss.done .dot{background:var(--wc)}
+.bosscard .task{background:#000;border:3px solid #ffa300}
+.goals{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.goals li{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 12px}
+.goals li i{font-style:normal;font-weight:900;width:1.2em;text-align:center;flex:none}
+.goals li.ok{border-color:#00b543}.goals li.ok i{color:#00b543}.goals li.no{border-color:#ff004d}.goals li.no i{color:#ff004d}
+/* page nav */
+.mnav{display:flex;flex-wrap:wrap;gap:8px}
+.mnav a,.pnav a{font-weight:800;text-decoration:none;border:2px solid var(--line);border-radius:12px;padding:8px 14px;min-height:44px;display:inline-flex;align-items:center;background:var(--card)}
+.mnav a:hover{border-color:var(--ink)}
+.mbar.page .pnav{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+.mbar.page .pnav a{background:rgba(0,0,0,.2);border-color:transparent;color:#fff;padding:6px 12px}
+main.sbx,main.skills,main.gloss{max-width:1100px;margin:0 auto;padding:20px max(4vw,14px) 40px;display:grid;gap:18px}
+.lead{margin:0;color:var(--soft);max-width:75ch}
+.small{font-size:14px;color:var(--soft);margin:0}
+.sbrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbrow select,.sbrow input,#ptext,#gq{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px}
+.pl{display:flex;gap:8px;align-items:center;font-weight:800}
+#pname{flex:1 1 200px}
+.sbio,.sbst{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:10px}
+.sbio h3,.sbst h3{font-size:22px;font-weight:900}.sbio p{margin:0}
+#ptext{width:100%;font:13px "JetBrains Mono",monospace}
+#pastebox{display:grid;gap:8px}#pastebox[hidden]{display:none}
+.chk{display:flex;gap:8px;align-items:center;font-weight:700}
+.b.file{display:inline-flex;align-items:center}
+.sbtabs{display:flex;flex-wrap:wrap;gap:6px}.sb[aria-pressed=true]{background:#29adff;color:#000;border-color:#29adff}
+/* badges + tree */
+.skills h2{font-size:28px;font-weight:900;margin-bottom:10px}.skills h2 small{font-size:18px;color:var(--soft)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.badge{display:grid;justify-items:center;text-align:center;gap:2px;padding:12px 8px;border-radius:16px;border:2px dashed var(--line);color:var(--soft)}
+.badge .bi{font-size:30px;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--tint);filter:grayscale(1);opacity:.6}
+.badge.on{border:2px solid #e0a300;color:var(--ink);background:var(--card)}.badge.on .bi{background:#ffec27;color:#000;filter:none;opacity:1}
+.badge small{font-size:13px;line-height:1.3}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tree{position:relative;display:grid;gap:34px;padding:10px 0}
+.wires{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.wires path{fill:none;stroke:var(--line);stroke-width:3}.wires path.on{stroke:#00b543}
+.tier{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;position:relative}
+.sk{width:170px;display:grid;gap:4px;text-decoration:none;background:var(--card);border:3px solid var(--line);border-radius:16px;padding:10px 12px}
+.sk b{font-size:16px;line-height:1.2}.skn,.sks{font-size:12.5px;color:var(--soft);font-weight:700}
+.sk .bar{height:8px;border-radius:4px;background:var(--tint);overflow:hidden}.sk .bar i{display:block;height:100%;background:var(--wc)}
+.sk.ready{border-color:var(--wc)}.sk.some{border-color:var(--wc);box-shadow:0 0 0 4px color-mix(in srgb,var(--wc) 25%,transparent)}
+.sk.full{background:var(--wc);border-color:var(--wc);color:#fff}.sk.full .skn,.sk.full .sks{color:#fff}.sk.full .bar{background:rgba(255,255,255,.3)}.sk.full .bar i{background:#fff}
+.sk.locked{opacity:.6}
+@media(max-width:600px){.sk{width:calc(50% - 8px)}.tree{gap:26px}.mbar.page{position:static}}
+/* glossary */
+.gsearch{display:flex;flex-wrap:wrap;gap:12px;align-items:center}#gq{flex:1 1 260px;font-size:18px}
+.gcats{display:flex;flex-wrap:wrap;gap:6px}
+#glist{display:grid;gap:12px}
+.ge{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:8px}
+.ge header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.ge h3{font:800 20px "JetBrains Mono",monospace}.gc{font-size:13px;color:var(--soft);font-weight:700}
+.ge p{margin:0}.gact{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.gl{font-weight:800}
+.gsig pre{min-height:0!important}
+#glist.compact{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:6px}
+#glist.compact .ge{grid-template-columns:minmax(0,1fr);padding:8px 12px;gap:2px;font-size:15px}
+
 @media(max-width:600px){body{font-size:16.5px}.bubble{font-size:17px}.pip .spr{width:36px!important;height:36px!important}.palv{grid-template-columns:repeat(4,minmax(0,1fr))}.ed{font-size:14px}.mbar .dots{display:none}}
 </style>
 <div id="app"><p style="padding:40px;text-align:center">Loading PICO-8 Quest…</p></div>
@@ -241,6 +300,8 @@ i[class^="k-"]{font-style:normal}.k-k{color:#ff77a8}.k-a{color:#00e436}.k-n{colo
 <script src="w6.js"></script>
 <script src="w7.js"></script>
 <script src="w8.js"></script>
+<script src="bosses.js"></script>
+<script src="glossary.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
