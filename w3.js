@@ -276,7 +276,10 @@ end`},
  return dx*dx+dy*dy<(a.r+b.r)^2
 end
 function _init() a={x=30,y=64,r=8} b={x=90,y=64,r=12} end
-function _update() if (btn(1)) a.x+=1 if (btn(0)) a.x-=1 end
+function _update()
+ if (btn(1)) a.x+=1
+ if (btn(0)) a.x-=1
+end
 function _draw()
  cls() circfill(b.x,b.y,b.r,hit(a,b) and 8 or 5) circfill(a.x,a.y,a.r,12)
 end`}]},
@@ -626,7 +629,10 @@ function _draw() cls() circfill(x,64,6,freeze>0 and 7 or 8) print("press ❎",48
 function _update()
  if (btnp(4) and y>=100) dy=-5 s=1.4
  dy+=0.3 y+=dy
- if (y>=100) then if (dy>2) s=0.6 y=100 dy=0 end
+ if y>=100 then
+  if (dy>2) s=0.6
+  y=100 dy=0
+ end
  s+=(1-s)*0.2
 end
 function _draw()

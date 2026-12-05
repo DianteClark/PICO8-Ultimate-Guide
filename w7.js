@@ -274,7 +274,10 @@ load("level2","back to hub","hard")`},
 {id:"performance",title:"Speed and limits",learned:["stat(1) shows CPU use: keep it under 1","Big loops of pset are slow; rectfill, map and memcpy are fast","Do less work: skip off-screen things, cache results, update less often"],
  cards:[
  {t:"learn",say:"PICO-8 gives each frame a fixed amount of **CPU**. `stat(1)` tells you how much you used: 0.5 = half, 1 = all of it (the game slows down). Watch the CPU meter under the screen as you press ❎.",code:`n=100
-function _update() if (btnp(5)) n+=500 if (btnp(4)) n=100 end
+function _update()
+ if (btnp(5)) n+=500
+ if (btnp(4)) n=100
+end
 function _draw()
  cls()
  for i=1,n do pset(rnd(128),rnd(128),7) end

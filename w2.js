@@ -445,7 +445,10 @@ end`},
  spr(10,60,60+sin(t())*3)
 end`},
   {name:"Hit flash",text:"Swap every color to white for a few frames when hurt.",code:`function _init() flash=0 end
-function _update() if (btnp(5)) flash=6 if (flash>0) flash-=1 end
+function _update()
+ if (btnp(5)) flash=6
+ if (flash>0) flash-=1
+end
 function _draw()
  cls(1)
  if (flash>0) for c=1,15 do pal(c,7) end

@@ -294,7 +294,11 @@ ${MOVE}
  end
  if (btnp(4)) has_key=true
 end
-function _draw() cls(3) spr(25,60,60) spr(1,p.x,p.y) if (has_key) spr(10,4,4) draw_talk() end`},
+function _draw()
+ cls(3) spr(25,60,60) spr(1,p.x,p.y)
+ if (has_key) spr(10,4,4)
+ draw_talk()
+end`},
   {name:"Signs",text:"A sign is just an NPC with a different sprite and no walking. Same code!",code:KIT+`
 function _init() p={x=20,y=60} signs={{x=60,y=60,lines={"<- village","dungeon ->"}}} end
 function _update()

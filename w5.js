@@ -51,7 +51,10 @@ end
 function _update()
  for s in all(stars) do s.y=(s.y+s.s)%128 end
  for p in all(parts) do p.x+=p.dx p.y+=p.dy p.l-=1 if (p.l<0) del(parts,p) end
- if over then if (btnp(5)) _init() return end
+ if over then
+  if (btnp(5)) _init()
+  return
+ end
  if (btn(0)) ship.x-=2
  if (btn(1)) ship.x+=2
  ship.x=mid(0,ship.x,120)
@@ -161,7 +164,12 @@ function _update()
  for b in all(bl) do b.y-=4 b.x+=b.dx if (b.y<0) del(bl,b) end
  if (pw>0) pw-=1
 end
-function _draw() cls() if (pu) spr(9,pu.x,pu.y) spr(17,s.x,s.y) for b in all(bl) do rectfill(b.x,b.y,b.x+1,b.y+3,pw>0 and 11 or 10) end end`}]},
+function _draw()
+ cls()
+ if (pu) spr(9,pu.x,pu.y)
+ spr(17,s.x,s.y)
+ for b in all(bl) do rectfill(b.x,b.y,b.x+1,b.y+3,pw>0 and 11 or 10) end
+end`}]},
  {t:"pico",steps:["Build the shmup in PICO-8 with your own ship and enemy sprites.","Make 3 sounds: shoot, explode, hurt."],extra:"Add a boss after wave 5 with its own health bar (HUD mission!)."}
  ]},
 {id:"platformer",title:"Platformer",learned:["Design levels as strings, then turn them into map tiles","Ground checks look at the tiles under your feet","Coins on the map are collected with mget and mset"],
@@ -252,7 +260,11 @@ function _draw()
 end`},
  {t:"uses",items:[
   {name:"Spikes",text:"Give spike tiles a different flag. Touch one: back to the start.",code:`function _init() x=10 y=100 end
-function _update() if (btn(1)) x+=1 if (btn(0)) x-=1 if (x>56 and x<70) x=10 sfx(2) end
+function _update()
+ if (btn(1)) x+=1
+ if (btn(0)) x-=1
+ if (x>56 and x<70) x=10 sfx(2)
+end
 function _draw() cls(12) rectfill(0,108,127,127,3) for i=0,1 do spr(20,60+i*6,100) end spr(1,x,y) print("don't touch the fire!",20,20,1) end`},
   {name:"Checkpoints",text:"Save a respawn point when you touch a flag.",code:`function _init() x=10 cx=10 end
 function _update()
@@ -345,7 +357,10 @@ function _draw()
 end`},
  {t:"uses",say:"Ways to grow it:",items:[
   {name:"Items in battle",text:"Add \"item\" to the menu and open your inventory (Menus & UI world) during your turn.",code:`menu={"attack","heal","item","run"} sel=1
-function _update() if (btnp(2)) sel=(sel-2)%#menu+1 if (btnp(3)) sel=sel%#menu+1 end
+function _update()
+ if (btnp(2)) sel=(sel-2)%#menu+1
+ if (btnp(3)) sel=sel%#menu+1
+end
 function _draw() cls(1) for i=1,#menu do print((i==sel and "> " or "  ")..menu[i],10,40+i*10,i==sel and 10 or 6) end end`},
   {name:"Speed decides who goes first",text:"Give both fighters a speed stat and sort them into a turn order.",code:`order={{name="pip",spd=5},{name="slime",spd=2},{name="bat",spd=7}}
 for i=1,#order do for j=i+1,#order do if order[j].spd>order[i].spd then order[i],order[j]=order[j],order[i] end end end
@@ -451,7 +466,10 @@ function is_won()
 end
 function _init() setup() end
 function _update()
- if won then if (btnp(5)) setup() return end
+ if won then
+  if (btnp(5)) setup()
+  return
+ end
  if (btnp(0)) try_move(-1,0)
  if (btnp(1)) try_move(1,0)
  if (btnp(2)) try_move(0,-1)
@@ -543,7 +561,10 @@ function sword_box()
  return {x=p.x+d[1]*8,y=p.y+d[2]*8,w=8,h=8}
 end
 function _update()
- if (p.hp<=0) then if (btnp(5)) _init() return end
+ if p.hp<=0 then
+  if (btnp(5)) _init()
+  return
+ end
  local dx,dy=0,0
  if (btn(0)) dx=-1 p.dir=0
  if (btn(1)) dx=1 p.dir=1
