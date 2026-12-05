@@ -2,6 +2,11 @@
 
 A learn-by-doing course for [PICO-8](https://www.lexaloffle.com/pico-8.php): missions, a mini PICO-8 that runs in the browser, checked coding challenges, and build-alongs for real game systems.
 
+**▶ Play it live: https://dianteclark.github.io/PICO8-Ultimate-Guide/**
+
+- [Start the course](https://dianteclark.github.io/PICO8-Ultimate-Guide/)
+- [Sandbox](https://dianteclark.github.io/PICO8-Ultimate-Guide/#sandbox) · [Skills & badges](https://dianteclark.github.io/PICO8-Ultimate-Guide/#skills) · [Glossary](https://dianteclark.github.io/PICO8-Ultimate-Guide/#glossary) · [Handbook](https://dianteclark.github.io/PICO8-Ultimate-Guide/handbook/)
+
 - `index.html`: **PICO-8 Quest**, the interactive course (open it in a browser, or serve with GitHub Pages)
 - `handbook/`: the reference handbook (one long page)
 
